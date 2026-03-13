@@ -12,7 +12,7 @@ function utils:getPrebuiltVersionUrl(osType, archType, version)
         osType = "pc-windows-msvc"
     elseif osType == "linux" then
         osType = "unknown-linux-gnu"
-    elseif osType == "macos" then
+    elseif osType == "macos" or osType == "darwin" then
         osType = "apple-darwin"
     elseif osType == "freebsd" then
         osType = "unknown-freebsd"
