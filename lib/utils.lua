@@ -1,37 +1,61 @@
 require("constants")
-local io = require("io")
 
 local utils = {}
 
+local os_triple_suffix = {
+    windows = "pc-windows-msvc",
+    linux = "unknown-linux-gnu",
+    macos = "apple-darwin",
+    freebsd = "unknown-freebsd",
+    netbsd = "unknown-netbsd",
+}
+
+function utils:normalizeOsType(osType)
+    local normalized = (osType or ""):lower()
+
+    if normalized == "darwin" then
+        return "macos"
+    end
+
+    return normalized
+end
+
+function utils:normalizeArchType(archType)
+    local normalized = (archType or ""):lower()
+
+    if normalized == "x64" or normalized == "amd64" then
+        return "x86_64"
+    elseif normalized == "x86" or normalized == "amd" then
+        return "i686"
+    elseif normalized == "arm64" then
+        return "aarch64"
+    end
+
+    return normalized
+end
+
+function utils:getToolchainTriple(osType, archType)
+    local normalized_os = self:normalizeOsType(osType)
+    local normalized_arch = self:normalizeArchType(archType)
+    local suffix = os_triple_suffix[normalized_os] or normalized_os
+
+    return normalized_arch .. "-" .. suffix
+end
+
 function utils:getPrebuiltVersionUrl(osType, archType, version)
-    osType = osType:lower()
-    archType = archType:lower()
+    local triple = self:getToolchainTriple(osType, archType)
+    return RUST_URL .. "/rust-" .. version .. "-" .. triple .. ".tar.gz"
+end
 
-    -- switch to find the correct osType
-    if osType == "windows" then
-        osType = "pc-windows-msvc"
-    elseif osType == "linux" then
-        osType = "unknown-linux-gnu"
-    elseif osType == "macos" then
-        osType = "apple-darwin"
-    elseif osType == "freebsd" then
-        osType = "unknown-freebsd"
-    elseif osType == "netbsd" then
-        osType = "unknown-netbsd"
-    end
+function utils:getStdLibLinkPaths(basePath, osType, archType)
+    local triple = self:getToolchainTriple(osType, archType)
 
-    -- switch to find the correct archType
-    if archType == "x64" or archType == "amd64" then
-        archType = "x86_64"
-    elseif archType == "x86" or archType == "amd" then
-        archType = "i686"
-    elseif archType == "arm64" then
-        archType = "aarch64"
-    end
-
-    local url = RUST_URL .. "/rust-" .. version .. "-" .. archType .. "-" .. osType .. ".tar.gz"
-
-    return url
+    return {
+        toolchain = triple,
+        sourceDir = basePath .. "/rust-std-" .. triple .. "/lib/rustlib/" .. triple .. "/lib",
+        targetDir = basePath .. "/rustc/lib/rustlib/" .. triple .. "/lib",
+        targetParentDir = basePath .. "/rustc/lib/rustlib/" .. triple,
+    }
 end
 
 return utils
